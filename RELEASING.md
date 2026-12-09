@@ -18,9 +18,9 @@ This document describes how to cut and publish a new release of
 The release workflow enforces two guards and refuses to publish if either
 fails:
 
-1. **Tag matches `__version__`** — the tag (`vX.Y.Z`) must match the
+1. **Tag matches `__version__`:** the tag (`vX.Y.Z`) must match the
    version string in `codenerix_lib/__init__.py`.
-2. **`py.typed` is bundled** — the wheel must contain
+2. **`py.typed` is bundled:** the wheel must contain
    `codenerix_lib/py.typed`, or downstream type checkers silently stop
    seeing the package's annotations.
 
@@ -71,10 +71,10 @@ A green Release run means it is live on PyPI:
 
 Semantic versioning, `MAJOR.MINOR.PATCH`:
 
-- **PATCH** — bug fixes, no API changes.
-- **MINOR** — new backwards-compatible features, or behaviour changes that
+- **PATCH:** bug fixes, no API changes.
+- **MINOR:** new backwards-compatible features, or behaviour changes that
   need action from users (documented in `CHANGELOG`).
-- **MAJOR** — backwards-incompatible changes.
+- **MAJOR:** backwards-incompatible changes.
 
 The Git tag is always `v` + the version (e.g. `v1.1.0`).
 
@@ -83,6 +83,46 @@ The Git tag is always `v` + the version (e.g. `v1.1.0`).
 ```bash
 make build-check
 ```
+
+## Secret scanning
+
+Every commit is checked for secrets with
+[gitleaks](https://github.com/gitleaks/gitleaks), default rules only
+(`.gitleaks.toml`):
+
+- **Before the commit:** the `gitleaks` pre-commit hook scans the staged
+  changes. pre-commit builds it from source on its first run, so that run
+  needs Go (a system `go`, or one pre-commit downloads) and network access.
+- **In CI:** the `Secrets (gitleaks)` job runs `scripts/gitleaks-scan.sh`
+  over the commits of a pull request, and over the full history on every
+  push, with the official gitleaks binary checked against the sha256
+  written in `ci.yml`. The same script runs by hand over the full history:
+  `GITLEAKS=/path/to/gitleaks scripts/gitleaks-scan.sh`.
+
+Inline `gitleaks:allow` comments are ignored. A real secret is removed from
+the change and rotated at its source. Only for a false positive, commit with
+`SKIP=gitleaks git commit` and add, in the same change, one `[[allowlists]]`
+entry to `.gitleaks.toml`: the reason in `description`, `condition = "AND"`,
+the rule in `targetRules`, the exact file as `^path$` in `paths` and a
+pattern of the matched text in `regexes`. Published commits are excepted by
+fingerprint in `.gitleaksignore`, with the reason in a comment above. The
+CI job refuses any wider exception, and any exception for a rule its canary
+has no fake for.
+
+The scan also reads merge commits, so a merge shows again, under its own
+commit, what its branch added. An excepted finding that reaches the branch
+through a merge therefore needs a second fingerprint, for the merge commit.
+
+A push scans every branch and tag the runner fetches, so a finding on any of
+them fails every push to master, and a release waits: the finding stays
+until that branch or tag is deleted or the finding is excepted. Rotate the
+secret at its source first.
+
+A `.p12` or `.pfx` file (rule `pkcs12-file`, reported at line 0) is
+refused and cannot be excepted: it must stay out of the repository.
+
+The hook's `rev` and `GITLEAKS_VERSION` and the two sha256 values in
+`ci.yml` name the same gitleaks release and change together.
 
 ## Troubleshooting
 
