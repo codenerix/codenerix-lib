@@ -7,7 +7,7 @@ name = "codenerix-lib"
 dynamic = ["version"]
 description = "Basic libraries used by CODENERIX."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [
@@ -20,7 +20,6 @@ classifiers = [
     "Operating System :: OS Independent",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -75,7 +74,7 @@ dev = [
 # ----------------------------------------------------------------------------
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+target-version = "py311"
 
 [tool.ruff.lint]
 # E, W: pycodestyle | F: pyflakes | B: bugbear | I: isort
@@ -116,7 +115,7 @@ filterwarnings = [
 # Type checkers
 # ----------------------------------------------------------------------------
 [tool.mypy]
-python_version       = "3.10"
+python_version       = "3.11"
 follow_imports       = "normal"
 warn_redundant_casts = true
 warn_unused_ignores  = true
@@ -132,7 +131,7 @@ ignore_missing_imports = true
 [tool.pyright]
 venvPath         = "."
 venv             = ".venv"
-pythonVersion    = "3.10"
+pythonVersion    = "3.11"
 typeCheckingMode = "standard"
 include          = ["codenerix_lib"]
 
