@@ -16,6 +16,7 @@ lint:
 	uv run ruff format --check .
 	uv run mypy codenerix_lib
 	uv run basedpyright codenerix_lib
+	uv run python scripts/check-python-floor.py
 
 stopwords:
 	@# The tests need the NLTK stopwords corpus; download it only when missing.
