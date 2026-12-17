@@ -1,6 +1,7 @@
 import os
 import tempfile
 
+import pytest
 from pytest import raises
 
 from codenerix_lib.pylock import AlreadyLocked, PyLock
@@ -45,3 +46,31 @@ def test_pylock():
 
     # Remove the temporal file
     os.unlink(f.name)
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root ignores the file mode")
+def test_pylock_read_only_lockfile(tmp_path):
+    # A lock file created by another account and not writable by this one
+    filename = tmp_path / "shared.lock"
+    filename.write_bytes(b"")
+    filename.chmod(0o444)
+
+    locker1 = PyLock(str(filename), "lock")
+    locker2 = PyLock(str(filename), "lock")
+    locker1.lock()
+    with raises(AlreadyLocked):
+        locker2.lock()
+    locker1.free()
+    locker2.lock()
+    locker2.free()
+
+
+def test_pylock_keeps_lockfile_content(tmp_path):
+    # Opening the lock file no longer truncates it
+    filename = tmp_path / "content.lock"
+    filename.write_bytes(b"1234\n")
+
+    locker = PyLock(str(filename), "lock")
+    locker.lock()
+    locker.free()
+    assert filename.read_bytes() == b"1234\n"

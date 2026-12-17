@@ -82,6 +82,19 @@ class PyLock:  # noqa: N801
             self.__fd.close()
             self.__fd = None
 
+    def __open(self) -> int:
+        """
+        Open the lock file without truncating it: read-write when allowed,
+        read-only otherwise. flock() needs no write access on a local
+        filesystem, so an account that cannot write a lock file created by
+        another one still takes the lock. Read-write stays first because
+        flock() over NFS needs a descriptor open for writing.
+        """
+        try:
+            return os.open(self.__lockfile, os.O_RDWR | os.O_CREAT, 0o666)
+        except PermissionError:
+            return os.open(self.__lockfile, os.O_RDONLY)
+
     def lock(self):
         """
         Try to get locked the file
@@ -95,7 +108,7 @@ class PyLock:  # noqa: N801
         if not self.__fd:
             if self.__verbose:  # pragma: no cover
                 print(f"{self.__verbose} - Opening FD")
-            self.__fd = open(self.__lockfile, "wb")
+            self.__fd = os.fdopen(self.__open(), "rb")
 
         if self.__locktype == "wait":  # pragma: no cover
             # Try to get it locked until ready
