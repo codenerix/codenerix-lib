@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
    is no longer supported.
  - Secret scanning: a gitleaks pre-commit hook and a CI job check every
    commit (RELEASING.md, "Secret scanning").
+ - Release process: `make publish` refuses a branch other than `master` or one
+   behind `origin/master`, keeps the CHANGELOG headings in the tag message,
+   pushes `master` and the tag atomically, and the wheel must ship exactly the
+   tracked package files (RELEASING.md, "Recovery" for the way back).
 
 ## [1.1.0] - 2026-10-07
 ### Changed

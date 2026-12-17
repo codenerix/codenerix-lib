@@ -40,7 +40,12 @@ jobs:
       - name: Build sdist + wheel
         run: uv build
 
-      # Guard 2: the wheel must ship the PEP 561 marker, or downstream type
+      # Guard 2: the wheel must ship exactly the tracked files of the package
+      # (no missing data, no stray files). Same script as `make build-check`.
+      - name: Verify the wheel file list
+        run: bash scripts/check-wheel-files.sh
+
+      # Guard 3: the wheel must ship the PEP 561 marker, or downstream type
       # checkers silently stop seeing the package's annotations.
       - name: Verify py.typed is bundled
         run: |

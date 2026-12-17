@@ -48,6 +48,15 @@ precommit:
 release-guards:
 	-# Pre-flight checks for $(VERSION)...
 	@test -n "$(VERSION)" || { echo "ERROR: could not read __version__"; exit 1; }
+	@# `publish` pushes the local master, so the release must be cut from it
+	@branch=$$(git rev-parse --abbrev-ref HEAD); test "$$branch" = master || { \
+		echo "ERROR: on branch $$branch, releases are cut from master"; exit 1; }
+	@# HEAD must contain origin/master as it is now (equal, or plus the
+	@# uncommitted or committed version bump), so the push is a fast-forward
+	@git fetch --quiet origin +refs/heads/master:refs/remotes/origin/master || { \
+		echo "ERROR: could not fetch master from origin"; exit 1; }
+	@git merge-base --is-ancestor origin/master HEAD || { \
+		echo "ERROR: origin/master is not an ancestor of HEAD (pull or rebase first)"; exit 1; }
 	@if git rev-parse "v$(VERSION)" >/dev/null 2>&1; then \
 		echo "ERROR: tag v$(VERSION) already exists locally (forgot to bump __version__?)"; exit 1; fi
 	@if git ls-remote --tags --exit-code origin "refs/tags/v$(VERSION)" >/dev/null 2>&1; then \
@@ -66,10 +75,12 @@ build-check:
 	-# Local build and wheel content verification...
 	@rm -rf dist
 	uv build
-	@# Same guard as release.yml: the wheel must ship the PEP 561 marker
-	@unzip -l dist/*.whl | grep -q 'codenerix_lib/py.typed' || { \
-		echo "ERROR: wheel is missing codenerix_lib/py.typed"; exit 1; }
-	@echo "OK: wheel ships codenerix_lib/py.typed"
+	@# Same guards as release.yml: the wheel ships exactly the tracked package
+	@# files, and among them the PEP 561 marker (the file list alone would pass
+	@# if py.typed stopped being tracked)
+	bash scripts/check-wheel-files.sh
+	@unzip -Z1 dist/*.whl | grep -qx 'codenerix_lib/py.typed' || { \
+		echo "ERROR: wheel is missing codenerix_lib/py.typed" >&2; exit 1; }
 
 publish: release-guards lint test build-check
 	-# Commit, tag and push $(VERSION)...
@@ -79,9 +90,12 @@ publish: release-guards lint test build-check
 	@# is the CHANGELOG section for this version, which release-guards already
 	@# verified is present.
 	@awk '/^## \[$(VERSION)\]/{f=1;print;next} f&&/^## \[/{exit} f' CHANGELOG > .tagmsg
-	git tag -a "v$(VERSION)" -F .tagmsg
+	@# --cleanup=verbatim: the default cleanup drops every line starting with
+	@# "#", which would strip the CHANGELOG headings from the release notes
+	git tag -a --cleanup=verbatim "v$(VERSION)" -F .tagmsg
 	@rm -f .tagmsg
-	git push origin master --tags
+	@# --atomic: if origin rejects the master push, the tag is not pushed either
+	git push --atomic origin master --tags
 	-# Wait for CI on the pushed commit BEFORE publishing anything...
 	@# The local gate only covers one Python; CI runs the whole matrix. A red
 	@# CI must stop the release, not be discovered after it is public.
